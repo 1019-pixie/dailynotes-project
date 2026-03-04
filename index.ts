@@ -1,7 +1,6 @@
-// Konfigurasi file penyimpanan
 const FILE_NAME = "notes.txt";
 
-// CREATE - Fungsi untuk menambah catatan baru
+// CREATE - Tambah catatan
 async function addNote(content: string) {
   const file = Bun.file(FILE_NAME);
   const existing = (await file.exists()) ? await file.text() : "";
@@ -11,7 +10,7 @@ async function addNote(content: string) {
   console.log("✔ Catatan berhasil ditambahkan");
 }
 
-// READ - Fungsi untuk melihat daftar catatan
+// READ - Lihat catatan
 async function readNotes() {
   const file = Bun.file(FILE_NAME);
   if (!(await file.exists())) {
@@ -30,7 +29,26 @@ async function readNotes() {
   });
 }
 
-// DELETE - Fungsi untuk menghapus catatan
+// UPDATE - Ubah catatan
+async function updateNote(number: number, newContent: string) {
+  const file = Bun.file(FILE_NAME);
+  if (!(await file.exists())) {
+    console.log("❌ Tidak ada file catatan");
+    return;
+  }
+  const content = await file.text();
+  let lines = content.trim().split("\n").filter(Boolean);
+  if (number < 1 || number > lines.length) {
+    console.log("❌ Nomor catatan tidak valid");
+    return;
+  }
+  const timestamp = new Date().toLocaleString();
+  lines[number - 1] = `[${timestamp}] ${newContent}`;
+  await Bun.write(FILE_NAME, lines.join("\n") + "\n");
+  console.log(`✔ Catatan nomor ${number} diperbarui`);
+}
+
+// DELETE - Hapus catatan
 async function deleteNote(number: number) {
   const file = Bun.file(FILE_NAME);
   if (!(await file.exists())) {
@@ -48,30 +66,28 @@ async function deleteNote(number: number) {
   console.log(`🗑 Catatan dihapus: ${removed}`);
 }
 
-// LOGIKA CLI - Bagian yang memproses input dari terminal
+// LOGIKA CLI
 const command = Bun.argv[2];
 const value = Bun.argv[3];
+const extra = Bun.argv[4];
 
-if (command === "list" || command === "view") {
+if (command === "list") {
   await readNotes();
-} else if (command === "delete") {
-  if (!value) {
-    console.log("⚠ Contoh: bun run index.ts delete 1");
+} else if (command === "update") {
+  if (value && extra) {
+    await updateNote(parseInt(value), extra);
+    await readNotes();
   } else {
-    const num = parseInt(value);
-    if (isNaN(num)) {
-      console.log("❌ Nomor harus berupa angka");
-    } else {
-      await deleteNote(num);
-      await readNotes();
-    }
+    console.log("Gunakan: bun run index.ts update [nomor] 'isi baru'");
+  }
+} else if (command === "delete") {
+  if (value) {
+    await deleteNote(parseInt(value));
+    await readNotes();
   }
 } else if (command) {
   await addNote(command);
   await readNotes();
 } else {
-  console.log("--- DAILY NOTES CLI ---");
-  console.log("Tambah: bun run index.ts \"isi catatan\"");
-  console.log("Lihat:  bun run index.ts list");
-  console.log("Hapus:  bun run index.ts delete [nomor]");
+  console.log("DAILY NOTES CLI - Gunakan 'list', 'update', 'delete', atau tulis catatan langsung.");
 }
